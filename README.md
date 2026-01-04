@@ -196,3 +196,89 @@ Using **Swagger UI**, you can:
 
 If you found this project useful, **please give it a star ⭐**
 It really helps and motivates future improvements!
+
+---
+
+### **🔄 Workflow Diagrams**
+
+Here is a visual representation of how each agent works and how they come together in the system.
+
+#### **1. Orchestrator Flow (Combined System)**
+This diagram shows how `main.py` determines which agent to use based on keyword priority.
+
+```mermaid
+graph TD
+    User([User]) -->|POST /chat| API[FastAPI Endpoint]
+    API --> Router{Check Keywords in Order}
+    
+    Router -->|1. 'weather'| Weather[Weather Agent]
+    Router -->|2. 'schedule'| Meeting[Meeting Agent]
+    Router -->|3. 'meeting'| DB[Database Agent]
+    Router -->|4. Document Uploaded| Doc[Document Agent]
+    Router -->|No Match| Error[Return Error]
+    
+    Weather -->|Ext. API| OpenWeather[OpenWeatherMap]
+    Meeting -->|Ext. API| OpenWeather
+    Meeting -->|Read/Write| SQLite[(SQLite DB)]
+    DB -->|Read Only| SQLite
+    Doc -->|Exact Match| LoadedDoc[Uploaded Text]
+    Doc -->|Fallback| DDG[DuckDuckGo Search]
+    
+    Weather --> Response
+    Meeting --> Response
+    DB --> Response
+    Doc --> Response
+    
+    Response --> User
+```
+
+#### **2. Weather Agent Flow**
+Fetches real-time weather data for a specified city.
+
+```mermaid
+graph TD
+    A[Start: /chat query] -->|Contains 'weather'| B(Extract City Name)
+    B --> C{Call OpenWeatherMap API}
+    C -->|Success| D[Return Temperature & Condition]
+    C -->|Error| E[Return Error Message]
+```
+
+#### **3. Meeting Agent Flow**
+Schedules meetings for **tomorrow** only if the weather is good.
+
+```mermaid
+graph TD
+    A[Start: /chat query] -->|Contains 'schedule'| B(Check Weather for City)
+    B --> C{Is Weather Good?}
+    C -->|No| D[Reject Meeting: Bad Weather]
+    C -->|Yes| E{Check Meetings for Tomorrow}
+    E -->|Meeting Exists| F[Return 'Already Scheduled']
+    E -->|No Conflict| G[Insert Meeting for Tomorrow]
+    G --> H[Return 'Meeting Scheduled']
+```
+
+#### **4. Database Agent Flow**
+Retrieves meeting schedules from SQLite.
+
+```mermaid
+graph TD
+    A[Start: /chat query] -->|Contains 'meeting'| B(Parse Date Keyword)
+    B -->|'Today'| C[Query DB for Today]
+    B -->|'Tomorrow'| D[Query DB for Tomorrow]
+    B -->|Else| E[Query All Meetings]
+    C --> F[Return Meeting List]
+    D --> F
+    E --> F
+```
+
+#### **5. Document Agent Flow**
+Answers questions via simple text matching or web search.
+
+```mermaid
+graph TD
+    A[Start: /chat query] -->|Document Uploaded?| B{Exact String Match in Doc}
+    B -->|Found| C[Return Answer from Doc]
+    B -->|Not Found| D{Perform DuckDuckGo Search}
+    D -->|Results Found| E[Return Web Summary]
+    D -->|No Results| F[Return 'No relevant result']
+```
